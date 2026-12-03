@@ -67,10 +67,11 @@ addColumns('courses', { cover: TXT, ask_company: FLAG, ask_source: FLAG, ask_wai
 addColumns('courses', { poster: TXT });
 addColumns('courses', { ev_date: TXT, ev_start: TXT, ev_end: TXT, when_mode: TXT });
 addColumns('courses', { invite_only: FLAG });
+addColumns('courses', { faq: TXT });
 addColumns('registrations', { payment: TXT, paid: FLAG, company: TXT, source: TXT, waitlist: FLAG });
 const COURSE_FIELDS = ['when_mode', 'ev_date', 'ev_start', 'ev_end', 'level', 'city', 'location', 'title', 'description', 'slots', 'min_n', 'max_n', 'teachers', 'deadline', 'schedule',
   'price', 'requirements', 'program', 'contact_email', 'show_location', 'phone_required', 'prepay_text', 'btc_address', 'ln_address', 'cover',
-  'ask_company', 'ask_source', 'ask_waitlist', 'poster', 'invite_only'];
+  'ask_company', 'ask_source', 'ask_waitlist', 'poster', 'invite_only', 'faq'];
 // "Come hai conosciuto questo corso?": le scelte del vecchio modulo; "Altro" ha un campo libero
 const SOURCES = ['Amico o invito diretto', 'Telegram', 'Locandina', 'WhatsApp', 'Facebook o Instagram', 'Altro'];
 
@@ -1420,6 +1421,57 @@ body.scuro .hero .filters a.sel:not([class*=lv-]),body.scuro .dhead .filters.seg
   .fan>.ccard .cseat{padding-bottom:2px!important}
   .fan>.ccard .cfoot{margin:6px 0 0!important;padding:0 0 12px!important}
 }
+/* ===== pagina dell'evento / del corso A FISARMONICA: immagine in alto, dati a destra con il tasto Iscriviti,
+   dettagli e domande frequenti che si aprono con un clic. Su telefono i dati vanno sotto il titolo. ===== */
+main:has(.epage){max-width:1080px!important}
+.epage{display:grid;grid-template-columns:minmax(0,1fr) 330px;grid-template-areas:'top side' 'rest side';gap:0 36px;align-items:start;margin-top:16px}
+.etop{grid-area:top;min-width:0}
+.erest{grid-area:rest;min-width:0}
+.eside{grid-area:side;position:sticky;top:16px}
+.ecover img{display:block;width:100%;max-height:360px;object-fit:cover;border-radius:14px}
+.etop .eyebrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 6px;font-size:.84rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--lvt)}
+.etop .eyebrow>.i{display:none}
+.etop .eyebrow .pill{text-transform:none;letter-spacing:0}
+.etop .ch{margin:0 0 12px;font-size:2.3rem;line-height:1.15;letter-spacing:-.01em;color:var(--ink)}
+.etop .intro{margin:0;font-size:1.15rem;line-height:1.6;color:var(--ink2)}
+.ebox{background:var(--cardbg);border:1px solid var(--ln);border-radius:14px;padding:6px 20px 18px}
+.efact{display:flex;gap:12px;padding:13px 0;border-bottom:1px solid var(--ln)}
+.efact>.i{flex:none;width:22px;height:22px;margin-top:3px;color:var(--lv)}
+.efact>div{min-width:0}
+.efact b{display:block;font-size:.76rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);font-weight:700}
+.efact .v{display:block;font-weight:600;white-space:pre-line;overflow-wrap:anywhere;color:var(--ink)}
+.efact .maplink{display:inline-flex!important;margin-top:4px;padding:0!important;border:0!important;background:none!important;font-size:.92rem;font-weight:600}
+.eseat{margin:14px 0 4px}
+.ebox .btn.big{display:flex!important;width:100%;margin:12px 0 0!important}
+.ebox .dl{display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0 0;font-size:.9rem;color:var(--ink2)}
+.ebox .dl .i{width:16px;height:16px}
+.ebox .calm{margin-top:12px}
+.ebox .edone{display:flex;align-items:center;gap:8px;margin:14px 0 0;font-weight:600}
+.eh{margin:34px 0 12px!important;font-size:1.35rem!important;color:var(--ink)}
+details.acc{background:var(--cardbg);border:1px solid var(--ln);border-radius:12px;margin:0 0 10px;scroll-margin-top:16px}
+.acc>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:16px 18px;font-weight:700;font-size:1.1rem;color:var(--ink)}
+.acc>summary::-webkit-details-marker{display:none}
+.acc>summary>.i{display:none}
+.acc>summary::before{content:'+';flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:1.3rem;line-height:1;font-weight:500;background:color-mix(in srgb,var(--lv) 16%,var(--cardbg));color:var(--lvt)}
+.acc[open]>summary::before{content:'–'}
+.acc[open]>summary{border-bottom:1px solid var(--ln)}
+.acc>summary:hover{color:var(--lvt)}
+.accb{padding:14px 18px 18px 58px;font-size:1.05rem;line-height:1.6}
+.accb .prog{padding-top:0}
+.accb .req{padding-top:0!important}
+.erest .hnote,.erest .invite{margin-top:26px!important}
+.erest .enroll{margin-top:0!important;scroll-margin-top:10px}
+.erest .enroll>h2{margin:34px 0 12px!important;padding:0!important;border:0!important;font-size:1.35rem!important;font-weight:700!important;text-transform:none!important;letter-spacing:0!important;color:var(--ink)!important}
+.erest .enrollform{background:var(--cardbg)!important;border:1px solid var(--ln)!important;border-radius:14px!important;padding:6px 20px 22px!important}
+.erest .share{margin-top:30px}
+body.scuro .calm>summary,body.scuro .calm-list{background:#232A32!important;border-color:#414B57!important}
+@media (max-width:860px){
+  .epage{grid-template-columns:minmax(0,1fr);grid-template-areas:'top' 'side' 'rest'}
+  .eside{position:static;margin-top:18px}
+  .ecover img{max-height:210px}
+  .etop .ch{font-size:1.8rem}
+  .accb{padding-left:18px}
+}
 @media print{body{background:#fff}.mcta,.hact{display:none}}
 `;
 
@@ -1847,42 +1899,46 @@ function renderCourse(c, { error = '', ok = false, paid = false, wait = false, v
   const canCta = !done && !ok && !stop;
   const ctaTxt = canWait ? "Mettiti in lista d'attesa" : 'Iscriviti ora';
   const seatTxt = (counter(c, n).match(/margin:0">([^<]*)</) || [])[1] || '';
-  const head = `<header class="chead2 h2${c.cover ? ' withimg' : ''}"><div class="htxt">
+  // PAGINA A FISARMONICA: in alto immagine, titolo e presentazione; a destra il riquadro con i dati e il tasto Iscriviti
+  // (su telefono va subito sotto il titolo); sotto, dettagli e domande frequenti che si aprono con un clic (<details>, niente script)
+  const top = `<div class="etop">${c.cover ? `<div class="ecover"><img class="cover" src="/img/${esc(c.cover)}" alt=""></div>` : ''}
       <p class="eyebrow">${levelIcon(c.level)}<span>${esc(kindUp)} · ${esc(c.city)}</span>${statusBadge(c, n, false)}${c.invite_only ? pill('Solo su invito', 'inv', 'lock') : ''}</p>
       <h1 class="ch">${esc(c.title || kindName(c))}</h1>
       ${introHtml}
-      <p class="subline"><span>${icon('calendar')}${esc(when)}</span>${c.price ? `<span>${icon('euro')}${esc(linesOf(c.price)[0])}</span>` : ''}</p>
-      ${canCta ? `<div class="hact"><a class="hcta" href="#iscrizione">${icon(canWait ? 'users' : 'pen')}${ctaTxt}</a><span class="hseat">${seatTxt}</span></div>` : ''}
-    </div>${c.cover ? `<div class="himg"><img class="cover" src="/img/${esc(c.cover)}" alt=""></div>` : ''}</header>${inviteNote(c)}${noteHtml}`;
-  const tocItems = [
-    slots.length && c.status === 'open' ? ['sez-date', 'Date possibili', 'calendar'] : null,
-    ['sez-dettagli', 'Dettagli', 'info'],
-    reqs.length ? ['sez-requisiti', 'Requisiti', 'list'] : null,
-    c.program ? ['sez-programma', 'Programma', 'book'] : null,
-    ['iscrizione', ok ? 'Iscrizione' : canWait ? "Lista d'attesa" : 'Iscriviti', 'pen'],
+    </div>`;
+  const fact = (ic, k, v, extra = '') => (v ? `<div class="efact">${icon(ic)}<div><b>${k}</b><span class="v">${esc(v)}</span>${extra}</div></div>` : '');
+  const where = [c.city, c.show_location ? c.location : ''].filter(Boolean).join('\n');
+  const side = `<aside class="eside"><div class="ebox">
+        ${fact('calendar', 'Quando', when)}${fact('pin', 'Dove', where, mapLink(mapQuery(c)))}${fact('euro', 'Contributo', c.price)}
+        ${fact('users', 'Partecipanti', c.min_n === c.max_n ? `${c.max_n}` : `Minimo ${c.min_n}, massimo ${c.max_n}`)}${fact('cap', 'Docenti', c.teachers)}
+        ${done ? `<p class="edone">${icon('checkc')}Questo corso si è già svolto.</p><a class="btn big" href="/">${icon('book')}Vedi i prossimi corsi</a>` : `<div class="eseat">${counter(c, n)}</div>
+        ${ok || stop ? '' : cta}
+        ${c.deadline && !late ? `<p class="dl">${icon('hourglass')}Prenotazioni entro il ${fmtDay(c.deadline)}</p>` : ''}
+        ${calMenu(c)}`}
+        ${posterExt(c) ? `<a class="btn sec big" href="/c/${c.slug}/locandina" target="_blank" rel="noopener">${icon('down')}Scarica la locandina</a>` : ''}
+    </div></aside>`;
+  const accs = [
+    slots.length && c.status === 'open' ? ['calendar', 'Date possibili', `<p class="sub" style="margin-top:0">La data definitiva sarà scelta in base alle disponibilità di chi si iscrive.</p><div>${slots.map((s) => `<span class="chip">${esc(s)}</span>`).join('')}</div>`, 'sez-date'] : null,
+    c.program ? ['book', 'Programma', renderProgram(c.program), 'sez-programma'] : null,
+    c.schedule ? ['clock', 'Orari', `<p class="pre" style="margin:0">${esc(c.schedule)}</p>`, 'sez-orari'] : null,
+    reqs.length ? ['list', 'Requisiti per partecipare', `<ol class="req">${reqs.map((r) => `<li><span class="ic">${icon(reqIcon(r))}</span><span>${esc(r)}</span></li>`).join('')}</ol>`, 'sez-requisiti'] : null,
   ].filter(Boolean);
-  const tk = (id) => tocItems.findIndex(([x]) => x === id) + 1;
+  const acc = ([ic, title, html, id], open) => `<details class="acc"${id ? ` id="${id}"` : ''}${open ? ' open' : ''}><summary>${icon(ic)}<span>${title}</span></summary><div class="accb">${html}</div></details>`;
+  // domande frequenti: la domanda su una riga, la risposta nelle righe sotto, una riga vuota tra una domanda e l'altra
+  const faqs = String(c.faq || '').split(/\n\s*\n/).map(linesOf).filter((l) => l.length > 1);
   return page(courseName(c), evWords(c, `
     <div class="${levelClass(c)}">
     <a class="back" href="/">${icon('back')}Tutti gli eventi e i corsi</a>
-    ${head}
-    <div class="cwrap" style="timeline-scope:${tocItems.map((_, i) => `--v${i + 1}`).join(',')}">
-      <aside class="aside"><div class="card abox">
-        ${done ? `<h2>${icon('checkc')}Corso concluso</h2><p class="sub" style="margin:0">Questo corso si è già svolto.</p><a class="btn big" href="/">${icon('book')}Vedi i prossimi corsi</a>` : `<h2>${icon('users')}Iscrizioni</h2>
-        ${counter(c, n)}
-        ${c.deadline && !late ? `<p class="dl">${icon('hourglass')}Prenotazioni entro il ${fmtDay(c.deadline)}</p>` : ''}
-        ${ok || stop ? '' : cta}
-        ${calMenu(c)}`}
-        ${posterExt(c) ? `<a class="btn sec big" href="/c/${c.slug}/locandina" target="_blank" rel="noopener">${icon('down')}Scarica la locandina</a>` : ''}
-        ${shareBox(c)}
-    </div>${tocNav(tocItems)}</aside>
-      <div class="cmain">
-        ${slots.length && c.status === 'open' ? psec('calendar', 'Date possibili', `<p class="sub" style="margin-top:0">La data definitiva sarà scelta in base alle disponibilità di chi si iscrive.</p><div>${slots.map((s) => `<span class="chip">${esc(s)}</span>`).join('')}</div>`, 'sez-date', tk('sez-date')) : ''}
-        ${psec('info', 'Tutti i dettagli', courseFacts(c), 'sez-dettagli', tk('sez-dettagli'))}
-        ${reqs.length ? psec('list', 'Requisiti per partecipare', `<ol class="req">${reqs.map((r) => `<li><span class="ic">${icon(reqIcon(r))}</span><span>${esc(r)}</span></li>`).join('')}</ol>`, 'sez-requisiti', tk('sez-requisiti')) : ''}
-        ${c.program ? psec('book', 'Programma', renderProgram(c.program), 'sez-programma', tk('sez-programma')) : ''}
-        <section id="iscrizione" class="enroll" style="view-timeline-name:--v${tk('iscrizione')}">${enroll}</section>${canCta ? `<a class="mcta" href="#iscrizione">${icon(canWait ? 'users' : 'pen')}${ctaTxt}</a>` : ''}
+    <div class="epage">
+      ${top}
+      ${side}
+      <div class="erest">
+        ${inviteNote(c)}${noteHtml}
+        ${accs.length ? `<h2 class="eh">Dettagli</h2>${accs.map((a, i) => acc(a, i === 0)).join('')}` : ''}
+        ${faqs.length ? `<h2 class="eh" id="sez-domande">Domande frequenti</h2>${faqs.map((l) => acc(['info', esc(l[0]), `<p class="pre" style="margin:0">${esc(l.slice(1).join('\n'))}</p>`, ''], false)).join('')}` : ''}
+        <section id="iscrizione" class="enroll">${enroll}</section>${canCta ? `<a class="mcta" href="#iscrizione">${icon(canWait ? 'users' : 'pen')}${ctaTxt}</a>` : ''}
         ${c.contact_email ? `<p class="contact">${icon('mail')}<span>Per informazioni scrivi a <a href="mailto:${esc(c.contact_email)}">${esc(c.contact_email)}</a>.</span></p>` : ''}
+        ${shareBox(c)}
       </div>
     </div>
     </div>`), { wide: true, head: socialHead(c) });
@@ -2032,7 +2088,7 @@ function parseCourseForm(f) {
     slots: linesOf(f.get('slots')).slice(0, 12).map((s) => s.slice(0, 60)).join('\n'),
     min_n: parseInt(f.get('min_n'), 10), max_n: parseInt(f.get('max_n'), 10),
     teachers: field(f, 'teachers', 120), deadline: field(f, 'deadline', 10), schedule: field(f, 'schedule', 1000),
-    price: field(f, 'price', 300), requirements: field(f, 'requirements', 2000), program: field(f, 'program', 6000),
+    price: field(f, 'price', 300), requirements: field(f, 'requirements', 2000), program: field(f, 'program', 6000), faq: field(f, 'faq', 4000),
     contact_email: field(f, 'contact_email', 120).toLowerCase(),
     show_location: f.get('show_location') === 'on' ? 1 : 0, phone_required: f.get('phone_required') === 'on' ? 1 : 0,
     ask_company: f.get('ask_company') === 'on' ? 1 : 0, ask_source: f.get('ask_source') === 'on' ? 1 : 0, ask_waitlist: f.get('ask_waitlist') === 'on' ? 1 : 0, invite_only: f.get('invite_only') === 'on' ? 1 : 0,
@@ -2123,6 +2179,10 @@ function courseFormHtml(v, action, button) {
 
     <fieldset class="fs"><legend>${icon('list')}Programma</legend>
     <label>Programma della giornata <small>una riga tutta in MAIUSCOLO diventa un titoletto, le righe che iniziano con "-" un elenco</small></label><textarea name="program" maxlength="6000" style="min-height:220px">${esc(v.program)}</textarea>
+    </fieldset>
+
+    <fieldset class="fs"><legend>${icon('info')}Domande frequenti</legend>
+    <label>Domande e risposte <small>facoltativo: la domanda su una riga, la risposta nelle righe sotto, poi una riga vuota prima della domanda successiva. Sulla pagina ogni domanda si apre con un clic. Se lasci vuoto, la sezione non compare</small></label><textarea name="faq" maxlength="4000" style="min-height:180px" placeholder="Devo avere già dei bitcoin?&#10;No, la serata è utile anche solo per capire come funziona.&#10;&#10;Posso venire con un'altra persona?&#10;Sì, ma ognuno si iscrive con il proprio nome.">${esc(v.faq)}</textarea>
     </fieldset>
     <p class="savebar"><button>${icon('check')}${button}</button><small>Le modifiche si salvano solo con questo pulsante.</small></p></form>`;
 }
