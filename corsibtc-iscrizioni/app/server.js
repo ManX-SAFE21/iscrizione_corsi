@@ -191,7 +191,8 @@ const isEvent = (c) => c.level === 'evento';
 const kindName = (c) => (isEvent(c) ? 'Evento' : `Corso ${LEVELS[c.level] || c.level}`);
 // nome del gruppo e del filtro: "Livello Base" / "Eventi"
 const groupName = (k) => (k === 'evento' ? 'Eventi' : `Livello ${LEVELS[k]}`);
-const chipName = (k) => (k === 'evento' ? 'Eventi' : LEVELS[k]);
+const PLURALS = { base: 'Corsi Base', medio: 'Corsi Medi', avanzato: 'Corsi Avanzati' };
+const chipName = (k) => (k === 'evento' ? 'Eventi' : PLURALS[k] || LEVELS[k]);
 // testi pensati per un corso, voltati per un evento (solo frasi fisse, mai i testi scritti dal gestore)
 const EV_WORDS = [
   [/\bil prossimo corso\b/g, 'il prossimo evento'], [/\bIl corso\b/g, "L'evento"], [/\bil corso\b/g, "l'evento"],
@@ -1380,6 +1381,45 @@ body.scuro hr{border-color:#2D343D}
 body.scuro .mono,body.scuro code{color:#C3CAD3}
 body.scuro .dhead .btn{background:#74C4B4!important;border-color:#74C4B4!important;color:#10201D!important}
 body.scuro .dhead .btn .i{color:#10201D!important}
+/* ===== elenco unico in ordine di data: il livello si riconosce dal colore tenue della data, dal bordo e dall'etichetta;
+   i filtri in alto sono tasti colorati (Eventi, Corsi Base, Corsi Medi, Corsi Avanzati) ===== */
+body{--cardbg:#fff}
+body.scuro{--cardbg:#1B2026}
+.lv-evento{--lv:#C2701C;--lvt:#96530D}.lv-base{--lv:#2E8B74;--lvt:#1E6956}.lv-medio{--lv:#2F6FB5;--lvt:#22578F}.lv-avanzato{--lv:#7A4FB8;--lvt:#5E3A94}
+body.scuro .lv-evento{--lv:#E59A45;--lvt:#EDAE66}body.scuro .lv-base{--lv:#4FBFA4;--lvt:#74D0B9}body.scuro .lv-medio{--lv:#6AA5E8;--lvt:#8DBBF0}body.scuro .lv-avanzato{--lv:#A988E6;--lvt:#BFA5EE}
+.board .fan{margin-top:24px}
+.fan>.ccard{grid-template-columns:92px 1fr auto!important;column-gap:20px!important;row-gap:4px!important;align-items:start;padding:0 20px 0 0!important;margin:0 0 12px!important;background:var(--cardbg)!important;border:1px solid #E0DCD2!important;border-left:5px solid var(--lv)!important;border-radius:12px!important;overflow:hidden!important}
+.fan>.ccard:has(.chd.img){grid-template-columns:92px 1fr 132px auto!important}
+.fan>.ccard .cdate{width:92px!important;align-self:stretch;display:flex;flex-direction:column;justify-content:center;text-align:center;border:0!important;border-radius:0!important;box-shadow:none!important;background:color-mix(in srgb,var(--lv) 16%,var(--cardbg))!important}
+.fan>.ccard .cdate u{background:none!important;color:var(--lvt)!important;font-size:.74rem;padding:0 0 2px}
+.fan>.ccard .cdate b{background:none!important;color:var(--lvt)!important;font-size:2rem!important;line-height:1.1!important;padding:0!important}
+.fan>.ccard .cdate b .i{color:var(--lvt)!important}
+.fan>.ccard .cht{padding:14px 0 0!important}
+.fan>.ccard .ctag{display:inline-flex!important;align-items:center;margin:0 0 6px!important;padding:2px 10px!important;border-radius:999px;background:color-mix(in srgb,var(--lv) 16%,var(--cardbg))!important;color:var(--lvt)!important;font-size:.76rem!important;font-weight:800!important;letter-spacing:.08em;text-transform:uppercase}
+.fan>.ccard .ctag .i{display:none!important}
+.fan>.ccard .cht b{display:block}
+.fan>.ccard .cseat{padding:0 0 14px!important}
+.fan>.ccard .cgo{color:var(--lvt)!important}
+.fan>.ccard:hover .cht b{text-decoration-color:var(--lv)!important}
+body.scuro .fan>.ccard{border-color:#2D343D!important;border-left-color:var(--lv)!important}
+.hero .filters,.dhead .filters.seg{border-bottom:0!important;gap:8px!important}
+.hero .filters a,.dhead .filters.seg a{margin:0!important;padding:6px 15px!important;border:1.5px solid var(--lv,#1B1F24)!important;border-radius:999px!important;background:var(--cardbg)!important;color:var(--lvt,#1B1F24)!important;font-size:.95rem!important;font-weight:700}
+.filters a small{color:inherit!important;font-weight:600}
+.hero .filters a.sel,.dhead .filters.seg a.sel{background:color-mix(in srgb,var(--lv) 22%,var(--cardbg))!important;color:var(--lvt)!important}
+.hero .filters a.sel:not([class*=lv-]),.dhead .filters.seg a.sel:not([class*=lv-]){background:#1B1F24!important;color:#fff!important}
+body.scuro .hero .filters a,body.scuro .dhead .filters.seg a{border-color:var(--lv,#E9E6DF)!important;color:var(--lvt,#E9E6DF)!important}
+body.scuro .hero .filters a.sel,body.scuro .dhead .filters.seg a.sel{color:var(--lvt)!important}
+body.scuro .hero .filters a.sel:not([class*=lv-]),body.scuro .dhead .filters.seg a.sel:not([class*=lv-]){background:#E9E6DF!important;color:#15191E!important}
+@media (max-width:640px){
+  .fan>.ccard,.fan>.ccard:has(.chd.img){grid-template-columns:62px 1fr!important;column-gap:14px!important;padding-right:14px!important}
+  .fan>.ccard{grid-template-areas:'d t' 'd m' 'd a' 'd s' 'd go'!important}
+  .fan>.ccard:has(.chd.img){grid-template-areas:'im im' 'd t' 'd m' 'd a' 'd s' 'd go'!important}
+  .fan>.ccard .chd.img>img{width:calc(100% + 14px)!important;max-width:none!important;height:140px!important;margin:0 -14px 0 0!important;border-radius:0!important}
+  .fan>.ccard .cdate{width:62px!important}
+  .fan>.ccard .cdate b{font-size:1.6rem!important}
+  .fan>.ccard .cseat{padding-bottom:2px!important}
+  .fan>.ccard .cfoot{margin:6px 0 0!important;padding:0 0 12px!important}
+}
 @media print{body{background:#fff}.mcta,.hact{display:none}}
 `;
 
@@ -1528,11 +1568,11 @@ function courseGroups(list, only, admin) {
   const chip = (k, label, n, cls = '') => `<a class="${cls}${only === k ? ' sel' : ''}" href="${k ? `/?livello=${k}` : '/'}">${k ? levelIcon(k) : icon('book')}${label} <small>${n}</small></a>`;
   const filters = levels.length > 1
     ? `<nav class="filters${admin ? ' seg' : ''}">${chip('', 'Tutti', list.length)}${levels.map((k) => chip(k, chipName(k), byLevel(k).length, levelClass({ level: k }))).join('')}</nav>` : '';
-  // colonna vuota: si vede lo stesso, così i 4 tipi stanno sempre in fila
-  const empty = (k) => `<div class="bempty">${k === 'evento' ? 'Nessun evento in programma' : 'Nessun corso in programma'}</div>`;
-  const cols = (only ? [only] : GROUP_ORDER).map((k) => `<section class="bcol ${levelClass({ level: k })}"><h2 class="gh">${levelIcon(k)}${groupName(k)}</h2>
-    ${byLevel(k).length ? `<div class="fan" style="--n:${byLevel(k).length}">${byLevel(k).map((c, i) => courseRow(c, admin, i)).join('')}</div>` : empty(k)}</section>`).join('');
-  const html = list.length ? `<div class="board${only ? ' one' : ''}">${cols}</div>` : '';
+  // un solo elenco in ordine di data (prima chi ha la data, dal più vicino; poi quelli con la data da decidere);
+  // il livello si riconosce dal colore della data e dall'etichetta sopra il titolo. Con un filtro restano solo i corsi di quel livello.
+  const shown = (only ? byLevel(only) : list.slice()).map((c, i) => ({ c, i }))
+    .sort((x, y) => (dayOf(x.c) || '9999').localeCompare(dayOf(y.c) || '9999') || x.i - y.i).map((x) => x.c);
+  const html = shown.length ? `<div class="board one"><div class="fan" style="--n:${shown.length}">${shown.map((c, i) => courseRow(c, admin, i)).join('')}</div></div>` : '';
   return { filters, html };
 }
 
