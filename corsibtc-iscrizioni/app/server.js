@@ -69,6 +69,8 @@ addColumns('courses', { ev_date: TXT, ev_start: TXT, ev_end: TXT, when_mode: TXT
 addColumns('courses', { invite_only: FLAG });
 addColumns('courses', { faq: TXT });
 addColumns('registrations', { payment: TXT, paid: FLAG, company: TXT, source: TXT, waitlist: FLAG });
+// link personale dell'iscritto (/c/<corso>/i/<token>): per controllare l'iscrizione o annullarla. Le iscrizioni vecchie non ce l'hanno.
+addColumns('registrations', { token: TXT });
 const COURSE_FIELDS = ['when_mode', 'ev_date', 'ev_start', 'ev_end', 'level', 'city', 'location', 'title', 'description', 'slots', 'min_n', 'max_n', 'teachers', 'deadline', 'schedule',
   'price', 'requirements', 'program', 'contact_email', 'show_location', 'phone_required', 'prepay_text', 'btc_address', 'ln_address', 'cover',
   'ask_company', 'ask_source', 'ask_waitlist', 'poster', 'invite_only', 'faq'];
@@ -1472,6 +1474,23 @@ body.scuro .calm>summary,body.scuro .calm-list{background:#232A32!important;bord
   .etop .ch{font-size:1.8rem}
   .accb{padding-left:18px}
 }
+/* ===== link personale dell'iscritto e pagina "La tua iscrizione" ===== */
+.mylink{display:flex!important;gap:14px;align-items:flex-start;margin:16px 0!important;padding:16px 18px!important;background:var(--cardbg)!important;border:1px solid var(--ln)!important;border-left:5px solid #E8892B!important;border-radius:12px!important;box-shadow:none!important}
+.mylink>.i{flex:none;width:22px;height:22px;margin-top:2px;color:#C2701C}
+.mylink b{display:block;font-size:1.05rem;color:var(--ink)}
+.mylink span{display:block;margin:4px 0 8px;color:var(--ink2);font-size:.95rem}
+.mylink a{font-weight:700;overflow-wrap:anywhere;color:var(--acc)}
+main:has(.mine){max-width:720px!important}
+.mine{margin-top:6px}
+.mine h1{font-size:2.1rem;margin:22px 0 6px;color:var(--ink)}
+.mine .lead{font-size:1.15rem;color:var(--ink2);margin:0 0 18px}
+.mine .facts{margin:18px 0!important;padding:0 18px!important;background:var(--cardbg);border:1px solid var(--ln);border-radius:12px}
+.mine .fact:last-child{border-bottom:0!important}
+.mine .fact{padding:12px 0!important;align-items:baseline}
+.mine .fact b,.mine .fact .v{margin:0!important;line-height:1.5!important}
+.mine .cancel{margin-top:26px}
+.mine form.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
+body.scuro .mylink>.i{color:#E59A45}
 @media print{body{background:#fff}.mcta,.hact{display:none}}
 `;
 
@@ -1820,7 +1839,42 @@ const psec = (ic, title, html, id = '', k = 0) => `<section class="psec"${id ? `
 const tocNav = (items) => `<nav class="toc" aria-label="In questa pagina"><b>In questa pagina</b>${items.map(([id, label, ic], i) => `<a href="#${id}" style="animation-timeline:--v${i + 1}">${icon(ic)}${label}</a>`).join('')}</nav>`;
 const sec = (ic, title, html, count = 0) => `<details class="sec"><summary>${icon(ic)}${title}${count ? `<small>${count}</small>` : ''}<span class="tg"></span></summary><div class="card">${html}</div></details>`;
 
-function renderCourse(c, { error = '', ok = false, paid = false, wait = false, values = {} } = {}) {
+// iscrizione dal link personale: il token deve essere quello giusto e dello stesso corso
+const regByToken = (c, t) => (/^[0-9a-f]{32}$/.test(t || '') ? db.prepare('SELECT * FROM registrations WHERE course_id = ? AND token = ?').get(c.id, t) : null);
+const NOINDEX = '\n<meta name="robots" content="noindex, nofollow">';
+const myLink = (c, t) => `${publicBase()}/c/${c.slug}/i/${t}`;
+// riquadro con il link personale, dopo l'iscrizione e in cima alla pagina personale
+const myLinkBox = (c, t) => `<div class="card mylink">${icon('lock')}<div><b>Il tuo link personale</b>
+  <span>Salvalo tra i preferiti o in una nota: ti serve per controllare la tua iscrizione o annullarla. È solo tuo, non condividerlo.</span>
+  <a href="/c/${c.slug}/i/${t}">${esc(myLink(c, t))}</a></div></div>`;
+
+function renderMine(c, r) {
+  const slots = (() => { try { return JSON.parse(r.slots || '[]'); } catch { return []; } })();
+  const when = c.status === 'done' ? c.confirmed_date || fixedWhen(c) || 'Già svolto' : whenText(c) || (slotsOf(c).length ? 'Da scegliere insieme' : 'Da confermare');
+  const row = (k, v) => (v ? `<li class="fact"><div><b>${k}</b><span class="v">${esc(v)}</span></div></li>` : '');
+  const state = c.status === 'done' ? msg('warn', `<b>Questo corso si è già svolto.</b> Eri tra gli iscritti.`)
+    : r.waitlist ? msg('warn', `<b>Sei in lista d'attesa.</b> Ti scriviamo se si libera un posto o per il prossimo corso.`)
+      : msg('ok', `<b>Sei iscritto.</b> ${c.status === 'confirmed' ? `Ci vediamo ${esc(c.confirmed_date)}.` : 'Appena fissiamo la data ti scriviamo con giorno, orario e luogo.'}`);
+  const pay = r.payment === 'anticipo' ? 'In anticipo' : r.payment === 'corso' ? 'Il giorno del corso' : '';
+  return page('La tua iscrizione', evWords(c, `<div class="mine ${levelClass(c)}">
+    <a class="back" href="/c/${c.slug}">${icon('back')}Torna alla pagina del corso</a>
+    <h1>La tua iscrizione</h1>
+    <p class="lead"><b>${esc(courseName(c))}</b></p>
+    ${state}
+    <ul class="facts">
+      ${row('Quando', when)}${row('Dove', [c.city, c.show_location ? c.location : ''].filter(Boolean).join('\n'))}
+      ${row('Nome', r.name)}${row('Email', r.email)}${row('Telefono', r.phone)}${row('Città', r.city)}${row('Azienda', r.company)}
+      ${row('Fasce che ti vanno bene', slots.join('\n'))}${row('Pagamento', pay)}
+    </ul>
+    ${c.status !== 'done' && !r.waitlist && calInfo(c) ? `<div class="calafter">${calMenu(c)}</div>` : ''}
+    ${r.payment === 'anticipo' && !r.waitlist && prepayOn(c) && c.status !== 'done' ? `${h2('Pagamento in anticipo', 'btc')}${payBox(c)}` : ''}
+    ${c.contact_email ? `<p class="contact">${icon('mail')}<span>Per cambiare i tuoi dati scrivi a <a href="mailto:${esc(c.contact_email)}">${esc(c.contact_email)}</a>.</span></p>` : ''}
+    ${myLinkBox(c, r.token)}
+    ${c.status !== 'done' ? `<p class="cancel"><a class="btn sec del" href="/c/${c.slug}/i/${r.token}/annulla">${icon('trash')}Annulla la mia iscrizione</a></p>` : ''}
+  </div>`), { head: NOINDEX });
+}
+
+function renderCourse(c, { error = '', ok = false, paid = false, wait = false, values = {}, mine = '' } = {}) {
   const n = countRegs(c.id);
   const full = n >= c.max_n;
   const closed = c.status === 'closed';
@@ -1881,6 +1935,7 @@ function renderCourse(c, { error = '', ok = false, paid = false, wait = false, v
     ? `Ci vediamo ${esc(c.confirmed_date)}.${reqs.length ? ' Prima di venire dai un\'occhiata ai requisiti qui sopra.' : ''}`
     : 'Appena fissiamo la data ti scriviamo con giorno, orario e luogo, al più tardi 7 giorni prima del corso.'}</p>
     ${payChoice}</div></div>`}
+    ${mine ? myLinkBox(c, mine) : ''}
     ${!wait && calInfo(c) ? `<div class="calafter">${calMenu(c)}</div>` : ''}
     ${paid && !wait && prepayOn(c) ? `${h2('Pagamento in anticipo', 'btc')}${payBox(c)}` : ''}
     <p><a class="btn sec" href="/">${icon('back')}Tutti gli eventi e i corsi</a></p>`;
@@ -1965,12 +2020,42 @@ async function handlePublic(req, res) {
     if (pc && servePoster(res, pc)) return;
     return send(res, 404, page('Non trovato', '<h1>Locandina non trovata</h1><p><a href="/">Torna ai corsi</a></p>'));
   }
+  // pagina personale dell'iscritto: vede la sua iscrizione e la può annullare
+  const im = p.match(/^\/c\/([0-9a-f]{10})\/i\/([0-9a-f]{32})(\/annulla)?$/);
+  if (im) {
+    const ic = db.prepare('SELECT * FROM courses WHERE slug = ?').get(im[1]);
+    const r = ic && regByToken(ic, im[2]);
+    const gone = () => send(res, 404, page('Iscrizione non trovata', `<div class="mine"><h1>Iscrizione non trovata</h1>
+      <p>Questo link non corrisponde a nessuna iscrizione: forse è stata annullata, oppure il link è stato copiato male.</p>
+      <p><a class="btn sec" href="${ic ? `/c/${ic.slug}` : '/'}">${icon('back')}${ic ? 'Vai alla pagina' : 'Tutti gli eventi e i corsi'}</a></p></div>`, { head: NOINDEX }));
+    if (!r) return gone();
+    const canCancel = ic.status !== 'done';
+    if (!im[3]) return req.method === 'GET' ? send(res, 200, renderMine(ic, r), { 'Cache-Control': 'no-store' }) : send(res, 405, 'Metodo non consentito', { 'Content-Type': 'text/plain' });
+    if (!canCancel) return redirect(res, `/c/${ic.slug}/i/${r.token}`);
+    if (req.method === 'GET') {
+      return send(res, 200, page('Annulla iscrizione', evWords(ic, `<div class="mine"><h1>Vuoi annullare l'iscrizione?</h1>
+        <p class="lead">Stai per annullare l'iscrizione di <b>${esc(r.name)}</b> a <b>${esc(courseName(ic))}</b>. Il tuo posto passa a qualcun altro.</p>
+        <form method="post" action="/c/${ic.slug}/i/${r.token}/annulla" class="row"><button class="del">${icon('trash')}Sì, annulla la mia iscrizione</button>
+        <a class="btn sec" href="/c/${ic.slug}/i/${r.token}">No, torna indietro</a></form></div>`), { head: NOINDEX }), { 'Cache-Control': 'no-store' });
+    }
+    if (req.method !== 'POST') return send(res, 405, 'Metodo non consentito', { 'Content-Type': 'text/plain' });
+    if (!rateLimit('annulla:' + clientIp(req), 20, 3600000)) return send(res, 429, page('Troppi tentativi', '<h1>Troppi tentativi</h1><p>Riprova più tardi.</p>'));
+    db.prepare('DELETE FROM registrations WHERE id = ?').run(r.id);
+    resetNotified(ic.id);
+    telegram(`❌ ${courseName(ic)} (${ic.city}): ${r.name} ha annullato ${r.waitlist ? "la lista d'attesa" : "l'iscrizione"}. Iscritti ora: ${countRegs(ic.id)}/${ic.max_n}`).catch(() => {});
+    return send(res, 200, page('Iscrizione annullata', evWords(ic, `<div class="mine">${msg('ok', `<b>Iscrizione annullata.</b> Non sei più tra gli iscritti a ${esc(courseName(ic))}.`)}
+      <p>Se cambi idea puoi iscriverti di nuovo dalla pagina del corso, finché ci sono posti.</p>
+      <p><a class="btn sec" href="/c/${ic.slug}">${icon('back')}Torna alla pagina del corso</a></p></div>`), { head: NOINDEX }), { 'Cache-Control': 'no-store' });
+  }
   const m = p.match(/^\/c\/([0-9a-f]{10})$/);
   if (!m) return send(res, 404, page('Non trovato', '<h1>Pagina non trovata</h1><p><a href="/">Torna ai corsi</a></p>'));
   const course = db.prepare('SELECT * FROM courses WHERE slug = ?').get(m[1]);
   if (!course) return send(res, 404, page('Non trovato', '<h1>Corso non trovato</h1><p><a href="/">Torna ai corsi</a></p>'));
 
-  if (req.method === 'GET') return send(res, 200, renderCourse(course, { ok: url.searchParams.get('ok') === '1', paid: url.searchParams.get('pay') === '1', wait: url.searchParams.get('wl') === '1' }));
+  if (req.method === 'GET') {
+    const mine = regByToken(course, url.searchParams.get('r'));
+    return send(res, 200, renderCourse(course, { ok: url.searchParams.get('ok') === '1', paid: url.searchParams.get('pay') === '1', wait: url.searchParams.get('wl') === '1', mine: mine ? mine.token : '' }));
+  }
   if (req.method !== 'POST') return send(res, 405, 'Metodo non consentito', { 'Content-Type': 'text/plain' });
 
   const f = await readForm(req);
@@ -2013,6 +2098,7 @@ async function handlePublic(req, res) {
 
   let error = '';
   let waiting = 0;
+  const token = crypto.randomBytes(16).toString('hex');
   db.exec('BEGIN IMMEDIATE');
   try {
     const isFull = countRegs(course.id) >= course.max_n;
@@ -2020,8 +2106,8 @@ async function handlePublic(req, res) {
     else {
       waiting = isFull ? 1 : 0; // posti finiti: finisce in lista d'attesa, senza pagamento in anticipo
       if (waiting) values.payment = '';
-      db.prepare('INSERT INTO registrations (course_id, email, name, phone, city, slots, payment, company, source, waitlist, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-        .run(course.id, values.email, values.name, values.phone, values.city, JSON.stringify(values.slots), values.payment, values.company, values.source, waiting, nowIso());
+      db.prepare('INSERT INTO registrations (course_id, email, name, phone, city, slots, payment, company, source, waitlist, created_at, token) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+        .run(course.id, values.email, values.name, values.phone, values.city, JSON.stringify(values.slots), values.payment, values.company, values.source, waiting, nowIso(), token);
     }
     db.exec('COMMIT');
   } catch (e) {
@@ -2032,10 +2118,10 @@ async function handlePublic(req, res) {
   if (error) return fail(error);
   if (waiting) {
     telegram(`⏳ ${courseName(course)} (${course.city}): nuova persona in lista d'attesa (${waitOf(course.id).length})`).catch(() => {});
-    return redirect(res, `/c/${course.slug}?ok=1&wl=1`);
+    return redirect(res, `/c/${course.slug}?ok=1&wl=1&r=${token}`);
   }
   notifyThresholds(course).catch((e) => console.error('notify', e));
-  return redirect(res, `/c/${course.slug}?ok=1${values.payment === 'anticipo' ? '&pay=1' : ''}`);
+  return redirect(res, `/c/${course.slug}?ok=1${values.payment === 'anticipo' ? '&pay=1' : ''}&r=${token}`);
 }
 
 /* ---------- admin ---------- */
