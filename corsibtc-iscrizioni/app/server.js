@@ -1491,6 +1491,31 @@ main:has(.mine){max-width:720px!important}
 .mine .cancel{margin-top:26px}
 .mine form.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
 body.scuro .mylink>.i{color:#E59A45}
+/* ===== elenco LARGO: sul computer i corsi stanno su due colonne, in ordine di data da sinistra a destra e poi a capo;
+   l'immagine sta grande in cima alla scheda (chi non ha immagine ha una fascia del colore del suo livello, così le schede
+   affiancate restano alla stessa altezza). Testata della gestione su una riga. Sotto i 900px torna una colonna sola ===== */
+main.wide:has(.board.one){max-width:1320px!important}
+@media (min-width:900px){
+  .board.one{display:block!important;max-width:none!important}
+  .board.one .fan{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:stretch}
+  .board.one .fan>.ccard,.board.one .fan>.ccard:has(.chd.img){margin:0!important;grid-template-columns:92px 1fr!important;grid-template-rows:auto auto auto auto auto 1fr auto;grid-template-areas:'im im' 'd t' 'd m' 'd a' 'd s' 'd .' 'd go'!important;padding-right:22px!important}
+  .board.one .fan>.ccard .chd.img>img{grid-area:im;width:calc(100% + 22px)!important;max-width:none!important;height:230px!important;margin:0 -22px 0 0!important;border-radius:0!important;object-fit:cover;object-position:center}
+  .board.one .fan>.ccard:not(:has(.chd.img))::before{content:'';grid-area:im;height:230px;margin-right:-22px;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--lv) 9%,var(--cardbg)) 0 18px,color-mix(in srgb,var(--lv) 14%,var(--cardbg)) 18px 36px)}
+  .board.one .fan>.ccard .cdate{padding:18px 0}
+  .board.one .fan>.ccard .cdate{justify-content:flex-start!important}
+  .board.one .fan>.ccard .cht{padding-top:18px!important}
+  .board.one .fan>.ccard .cht b{font-size:1.3rem;line-height:1.3}
+  .board.one .fan>.ccard .cseat{padding:4px 0 0!important}
+  .board.one .fan>.ccard .cfoot{flex-direction:row!important;justify-content:space-between;align-items:center!important;align-self:stretch;margin:14px 0 0!important;padding:12px 0 16px!important;border-top:1px solid #ECE8DF!important}
+  body.scuro .board.one .fan>.ccard .cfoot{border-top-color:#2D343D!important}
+  .hero.bento:has(.next){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:'t nx' 'f f';align-items:center;gap:22px 30px}
+  .hero.bento:has(.next) .next{margin:0!important}
+  .hero.bento:has(.next) .filters{margin:0!important}
+  body.admin .dhead{display:flex!important;align-items:center;flex-wrap:wrap;gap:14px 26px}
+  body.admin .dhead h1{margin:0!important}
+  body.admin .dhead .filters.seg{margin:0!important;flex:1 1 auto}
+  body.admin .dhead .btn{margin:0 0 0 auto!important}
+}
 @media print{body{background:#fff}.mcta,.hact{display:none}}
 `;
 
