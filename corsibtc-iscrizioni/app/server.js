@@ -1513,6 +1513,7 @@ main.wide:has(.board.one){max-width:1320px!important}
   body.admin .dhead .filters.seg{margin:0!important;flex:1 1 auto}
   body.admin .dhead .btn{margin:0 0 0 auto!important}
 }
+.calnote{margin:6px 0 0;font-size:.9rem;color:var(--ink2)}
 @media print{body{background:#fff}.mcta,.hact{display:none}}
 `;
 
@@ -1787,7 +1788,8 @@ function romeToUtc(date, time) {
   return new Date(t);
 }
 // dati dell'evento per il calendario: solo se confermato con giorno e ora di inizio
-function calInfo(c) {
+// con il link personale (chi si è iscritto) l'appuntamento spiega a cosa serve e lo mette in evidenza
+function calInfo(c, token = '') {
   if (!(c.status === 'confirmed' || (c.when_mode === 'date' && ['open', 'closed'].includes(c.status))) || !/^\d{4}-\d{2}-\d{2}$/.test(c.ev_date || '') || !/^\d{2}:\d{2}$/.test(c.ev_start || '')) return null;
   const start = romeToUtc(c.ev_date, c.ev_start);
   let end = /^\d{2}:\d{2}$/.test(c.ev_end || '') ? romeToUtc(c.ev_date, c.ev_end) : null;
@@ -1795,7 +1797,15 @@ function calInfo(c) {
   const base = publicBase();
   const url = base ? `${base}/c/${c.slug}` : '';
   const intro = String(c.description || '').trim().split(/\n\s*\n|\n/)[0] || '';
-  return { start, end, title: courseName(c), location: mapQuery(c), details: [intro, url].filter(Boolean).join('\n\n'), url };
+  const mine = token && base ? myLink(c, token) : '';
+  const own = mine ? [
+    'LA TUA ISCRIZIONE - il tuo link personale:',
+    mine,
+    'A cosa serve: aprilo per controllare la tua iscrizione, rivedere data, orario e luogo, oppure annullarla se non puoi più venire (così il posto si libera per un altro).',
+    'È solo tuo: non inoltrarlo, perché chi lo apre può annullare la tua iscrizione.',
+  ].join('\n') : '';
+  const pageLine = mine && url ? `Pagina ${isEvent(c) ? "dell'evento" : 'del corso'}: ${url}` : url;
+  return { start, end, title: courseName(c), location: mapQuery(c), details: [own, intro, pageLine].filter(Boolean).join('\n\n'), url: mine || url };
 }
 const icsTime = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 const icsText = (t) => String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
@@ -1817,28 +1827,28 @@ function icsFile(c, ev) {
     'END:VEVENT', 'END:VCALENDAR'];
   return lines.map(icsFold).join('\r\n') + '\r\n';
 }
-function calLinks(c, ev) {
+function calLinks(c, ev, token = '') {
   const q = (o) => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
   const ms = { subject: ev.title, startdt: ev.start.toISOString(), enddt: ev.end.toISOString(), body: ev.details, location: ev.location, path: '/calendar/action/compose', rru: 'addevent' };
   return {
-    ics: `/c/${c.slug}/calendario.ics`,
+    ics: token ? `/c/${c.slug}/i/${token}/calendario.ics` : `/c/${c.slug}/calendario.ics`,
     google: `https://calendar.google.com/calendar/render?${q({ action: 'TEMPLATE', text: ev.title, dates: `${icsTime(ev.start)}/${icsTime(ev.end)}`, details: ev.details, location: ev.location })}`,
     outlook: `https://outlook.live.com/calendar/0/deeplink/compose?${q(ms)}`,
     office: `https://outlook.office.com/calendar/0/deeplink/compose?${q(ms)}`,
   };
 }
 // menu "Aggiungi al calendario": si apre con un clic, nessuno script
-function calMenu(c) {
-  const ev = calInfo(c);
+function calMenu(c, token = '') {
+  const ev = calInfo(c, token);
   if (!ev) return '';
-  const l = calLinks(c, ev);
+  const l = calLinks(c, ev, token);
   const out = 'target="_blank" rel="noopener noreferrer"';
   return `<details class="calm"><summary>${icon('calendar')}Aggiungi al calendario</summary><div class="calm-list">
     <a href="${l.ics}" download>${icon('down')}<span>Scarica file .ics<small>iPhone, Mac, Outlook sul computer</small></span></a>
     <a href="${esc(l.google)}" ${out}>${icon('calendar')}<span>Google Calendar</span></a>
     <a href="${esc(l.outlook)}" ${out}>${icon('calendar')}<span>Outlook.com</span></a>
     <a href="${esc(l.office)}" ${out}>${icon('calendar')}<span>Office 365</span></a>
-  </div></details>`;
+  </div></details>${token ? '<p class="calnote">Nell’appuntamento trovi anche il tuo link personale, con la spiegazione.</p>' : ''}`;
 }
 
 // descrizione: il primo paragrafo è il sottotitolo (grande), il resto è testo normale.
@@ -1885,7 +1895,7 @@ function renderMine(c, r) {
       ${row('Nome', r.name)}${row('Email', r.email)}${row('Telefono', r.phone)}${row('Città', r.city)}${row('Azienda', r.company)}
       ${row('Fasce che ti vanno bene', slots.join('\n'))}${row('Pagamento', pay)}
     </ul>
-    ${c.status !== 'done' && !r.waitlist && calInfo(c) ? `<div class="calafter">${calMenu(c)}</div>` : ''}
+    ${c.status !== 'done' && !r.waitlist && calInfo(c) ? `<div class="calafter">${calMenu(c, r.token)}</div>` : ''}
     ${r.payment === 'anticipo' && !r.waitlist && prepayOn(c) && c.status !== 'done' ? `${h2('Pagamento in anticipo', 'btc')}${payBox(c)}` : ''}
     ${c.contact_email ? `<p class="contact">${icon('mail')}<span>Per cambiare i tuoi dati scrivi a <a href="mailto:${esc(c.contact_email)}">${esc(c.contact_email)}</a>.</span></p>` : ''}
     ${myLinkBox(c, r.token)}
@@ -1955,7 +1965,7 @@ function renderCourse(c, { error = '', ok = false, paid = false, wait = false, v
     : 'Appena fissiamo la data ti scriviamo con giorno, orario e luogo, al più tardi 7 giorni prima del corso.'}</p>
     ${payChoice}</div></div>`}
     ${mine ? myLinkBox(c, mine) : ''}
-    ${!wait && calInfo(c) ? `<div class="calafter">${calMenu(c)}</div>` : ''}
+    ${!wait && calInfo(c) ? `<div class="calafter">${calMenu(c, mine)}</div>` : ''}
     ${paid && !wait && prepayOn(c) ? `${h2('Pagamento in anticipo', 'btc')}${payBox(c)}` : ''}
     <p><a class="btn sec" href="/">${icon('back')}Tutti gli eventi e i corsi</a></p>`;
   const enroll = ok ? finished : `${error ? msg('err', esc(error)) : ''}${stop ? msg('warn', stop) : (c.invite_only ? msg('warn', `<b>Solo su invito diretto.</b> Iscriviti solo se sei stato invitato da chi organizza.`) : '') + form}`;
@@ -1988,7 +1998,7 @@ function renderCourse(c, { error = '', ok = false, paid = false, wait = false, v
         ${done ? `<p class="edone">${icon('checkc')}Questo corso si è già svolto.</p><a class="btn big" href="/">${icon('book')}Vedi i prossimi corsi</a>` : `<div class="eseat">${counter(c, n)}</div>
         ${ok || stop ? '' : cta}
         ${c.deadline && !late ? `<p class="dl">${icon('hourglass')}Prenotazioni entro il ${fmtDay(c.deadline)}</p>` : ''}
-        ${calMenu(c)}`}
+        ${calMenu(c, wait ? '' : mine)}`}
         ${posterExt(c) ? `<a class="btn sec big" href="/c/${c.slug}/locandina" target="_blank" rel="noopener">${icon('down')}Scarica la locandina</a>` : ''}
     </div></aside>`;
   const accs = [
@@ -2040,7 +2050,7 @@ async function handlePublic(req, res) {
     return send(res, 404, page('Non trovato', '<h1>Locandina non trovata</h1><p><a href="/">Torna ai corsi</a></p>'));
   }
   // pagina personale dell'iscritto: vede la sua iscrizione e la può annullare
-  const im = p.match(/^\/c\/([0-9a-f]{10})\/i\/([0-9a-f]{32})(\/annulla)?$/);
+  const im = p.match(/^\/c\/([0-9a-f]{10})\/i\/([0-9a-f]{32})(\/annulla|\/calendario\.ics)?$/);
   if (im) {
     const ic = db.prepare('SELECT * FROM courses WHERE slug = ?').get(im[1]);
     const r = ic && regByToken(ic, im[2]);
@@ -2048,6 +2058,11 @@ async function handlePublic(req, res) {
       <p>Questo link non corrisponde a nessuna iscrizione: forse è stata annullata, oppure il link è stato copiato male.</p>
       <p><a class="btn sec" href="${ic ? `/c/${ic.slug}` : '/'}">${icon('back')}${ic ? 'Vai alla pagina' : 'Tutti gli eventi e i corsi'}</a></p></div>`, { head: NOINDEX }));
     if (!r) return gone();
+    if (im[3] === '/calendario.ics') {
+      const ev = req.method === 'GET' && !r.waitlist && calInfo(ic, r.token);
+      if (!ev) return redirect(res, `/c/${ic.slug}/i/${r.token}`);
+      return send(res, 200, icsFile(ic, ev), { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': `attachment; filename="${isEvent(ic) ? 'evento' : 'corso'}-${ic.slug}.ics"`, 'Cache-Control': 'no-store' });
+    }
     const canCancel = ic.status !== 'done';
     if (!im[3]) return req.method === 'GET' ? send(res, 200, renderMine(ic, r), { 'Cache-Control': 'no-store' }) : send(res, 405, 'Metodo non consentito', { 'Content-Type': 'text/plain' });
     if (!canCancel) return redirect(res, `/c/${ic.slug}/i/${r.token}`);
