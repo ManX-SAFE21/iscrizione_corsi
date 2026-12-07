@@ -3,7 +3,7 @@ id: corsibtc-iscrizioni
 category: automation
 name: Eventi e Corsi
 icon: https://raw.githubusercontent.com/ManX-SAFE21/iscrizione_corsi/main/corsibtc-iscrizioni/icon.svg
-version: "1.24.0"
+version: "1.24.1"
 tagline: Iscrizioni a eventi e corsi Bitcoin, con soglia minima
 description: >-
   Gestisci le iscrizioni ai tuoi eventi e corsi Bitcoin (corsi base, medio,
@@ -24,6 +24,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Lista dei corsi più larga sul computer: i corsi stanno su due colonne in ordine di data, con l'immagine di copertina grande in cima alla scheda (chi non ha immagine ha una fascia del colore del suo livello). In alto il titolo e il prossimo appuntamento stanno affiancati; in gestione titolo, filtri e Nuovo evento stanno su una riga. Sul telefono resta una scheda sotto l'altra. Per passare a una nuova versione usa sempre Aggiorna: disinstallare l'app cancella corsi e iscritti. La pagina pubblica resta raggiungibile solo dal tunnel Cloudflare (servizio http://corsibtc-iscrizioni_web_1:3000)."
+releaseNotes: "Lista dei corsi più pulita: sul computer due colonne di schede basse e tutte uguali, con l'immagine a destra dentro la scheda; posti accanto allo stato; tolto il riquadro Prossimo appuntamento, che ripeteva la prima scheda; a iscrizioni chiuse non compaiono più scadenza e posti. Sulle finestre più strette e sul telefono resta una scheda sotto l'altra. Per passare a una nuova versione usa sempre Aggiorna: disinstallare l'app cancella corsi e iscritti. La pagina pubblica resta raggiungibile solo dal tunnel Cloudflare (servizio http://corsibtc-iscrizioni_web_1:3000)."
 submitter: Manuxxx
 submission: ""

@@ -1492,25 +1492,22 @@ main:has(.mine){max-width:720px!important}
 .mine form.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
 body.scuro .mylink>.i{color:#E59A45}
 /* ===== elenco LARGO: sul computer i corsi stanno su due colonne, in ordine di data da sinistra a destra e poi a capo;
-   l'immagine sta grande in cima alla scheda (chi non ha immagine ha una fascia del colore del suo livello, così le schede
-   affiancate restano alla stessa altezza). Testata della gestione su una riga. Sotto i 900px torna una colonna sola ===== */
+   le schede sono tutte alte uguali, basse come una riga, con l'immagine a destra dentro la scheda, alta quanto la scheda. Testata della gestione su una riga. Sotto i 1100px torna una colonna sola ===== */
 main.wide:has(.board.one){max-width:1320px!important}
-@media (min-width:900px){
+.ccard .cfoot .cseat{padding:0!important;margin:0!important}
+.ccard .cfoot .cgo{margin-left:auto}
+.hero .filters{margin-top:20px!important}
+@media (min-width:1100px){
   .board.one{display:block!important;max-width:none!important}
-  .board.one .fan{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:stretch}
-  .board.one .fan>.ccard,.board.one .fan>.ccard:has(.chd.img){margin:0!important;grid-template-columns:92px 1fr!important;grid-template-rows:auto auto auto auto auto 1fr auto;grid-template-areas:'im im' 'd t' 'd m' 'd a' 'd s' 'd .' 'd go'!important;padding-right:22px!important}
-  .board.one .fan>.ccard .chd.img>img{grid-area:im;width:calc(100% + 22px)!important;max-width:none!important;height:230px!important;margin:0 -22px 0 0!important;border-radius:0!important;object-fit:cover;object-position:center}
-  .board.one .fan>.ccard:not(:has(.chd.img))::before{content:'';grid-area:im;height:230px;margin-right:-22px;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--lv) 9%,var(--cardbg)) 0 18px,color-mix(in srgb,var(--lv) 14%,var(--cardbg)) 18px 36px)}
-  .board.one .fan>.ccard .cdate{padding:18px 0}
-  .board.one .fan>.ccard .cdate{justify-content:flex-start!important}
-  .board.one .fan>.ccard .cht{padding-top:18px!important}
-  .board.one .fan>.ccard .cht b{font-size:1.3rem;line-height:1.3}
-  .board.one .fan>.ccard .cseat{padding:4px 0 0!important}
-  .board.one .fan>.ccard .cfoot{flex-direction:row!important;justify-content:space-between;align-items:center!important;align-self:stretch;margin:14px 0 0!important;padding:12px 0 16px!important;border-top:1px solid #ECE8DF!important}
-  body.scuro .board.one .fan>.ccard .cfoot{border-top-color:#2D343D!important}
-  .hero.bento:has(.next){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:'t nx' 'f f';align-items:center;gap:22px 30px}
-  .hero.bento:has(.next) .next{margin:0!important}
-  .hero.bento:has(.next) .filters{margin:0!important}
+  .board.one .fan{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:20px;align-items:stretch}
+  .board.one .fan>.ccard{margin:0!important;grid-template-columns:92px 1fr!important;grid-template-rows:auto auto auto auto 1fr auto;grid-template-areas:'d t' 'd m' 'd a' 'd s' 'd .' 'd go'!important;padding-right:20px!important}
+  .board.one .fan>.ccard:has(.chd.img){grid-template-columns:92px 1fr 150px!important;grid-template-areas:'d t t' 'd m im' 'd a im' 'd s im' 'd . im' 'd go go'!important}
+  .board.one .fan>.ccard .chd.img>img{grid-area:im;width:150px!important;max-width:none!important;height:auto!important;contain:size;margin:2px 0 0!important;border-radius:8px!important;border:1px solid #ECE8DF;object-fit:cover;object-position:center;align-self:stretch}
+  .board.one .fan>.ccard .cdate{justify-content:center!important}
+  .board.one .fan>.ccard .cht{padding-top:14px!important}
+  .board.one .fan>.ccard .cht b{font-size:1.2rem;line-height:1.3}
+  .board.one .fan>.ccard .cht b,.board.one .fan>.ccard .cmeta>span{overflow-wrap:anywhere}
+  .board.one .fan>.ccard .cfoot{flex-direction:row!important;justify-content:flex-start;align-items:center!important;align-self:stretch;margin:10px 0 0!important;padding:0 0 14px!important;border-top:0!important}
   body.admin .dhead{display:flex!important;align-items:center;flex-wrap:wrap;gap:14px 26px}
   body.admin .dhead h1{margin:0!important}
   body.admin .dhead .filters.seg{margin:0!important;flex:1 1 auto}
@@ -1630,7 +1627,8 @@ function courseRow(c, admin = false, pos = null) {
   const wait = n >= c.max_n && c.ask_waitlist && !expired(c) && c.status !== 'closed';
   const when = whenText(c) ? `<span>${icon('calendar')}${esc(whenText(c))}</span>`
     : slotsOf(c).length ? `<span>${icon('calendar')}Data da scegliere insieme</span>` : '';
-  const dl = c.deadline && !expired(c) ? `<span>${icon('hourglass')}Iscrizioni entro il ${fmtDay(c.deadline)}</span>` : '';
+  const shut = c.status === 'closed' || expired(c);
+  const dl = c.deadline && !shut ? `<span>${icon('hourglass')}Iscrizioni entro il ${fmtDay(c.deadline)}</span>` : '';
   const nw = admin ? waitOf(c.id).length : 0;
   const alerts = admin ? [
     n >= c.min_n && c.status === 'open' ? pill('Minimo raggiunto: scegli la data', 'ok', 'bell') : '',
@@ -1641,8 +1639,7 @@ function courseRow(c, admin = false, pos = null) {
     <span class="chd${c.cover ? ' img' : ''}">${c.cover ? `<img src="/img/${esc(c.cover)}" alt="">` : ''}${dateLeaf(c)}<span class="cht"><span class="ctag">${levelIcon(c.level)}${esc(kindName(c))}</span><b>${esc(c.title || kindName(c))}</b></span></span>
     <span class="cmeta"><span>${icon('pin')}${esc(c.city)}</span>${when}${dl}</span>
     ${alerts ? `<span class="calert">${alerts}</span>` : ''}
-    <span class="cseat">${seatsShort(c, n)}</span>
-    <span class="cfoot">${wait ? pill("Lista d'attesa aperta", 'on', 'users') : statusBadge(c, n, false)}<span class="cgo">${admin ? 'Gestisci' : isEvent(c) ? "Vedi l'evento" : 'Vedi il corso'}${icon('arrow')}</span></span>
+    <span class="cfoot">${wait ? pill("Lista d'attesa aperta", 'on', 'users') : statusBadge(c, n, false)}${shut && !admin ? '' : `<span class="cseat">${seatsShort(c, n)}</span>`}<span class="cgo">${admin ? 'Gestisci' : isEvent(c) ? "Vedi l'evento" : 'Vedi il corso'}${icon('arrow')}</span></span>
   </a>`;
 }
 
@@ -1677,12 +1674,9 @@ function renderList(only = '') {
   const past = getSetting('show_past', '1') === '1' ? db.prepare("SELECT * FROM courses WHERE status = 'done' AND invite_only = 0 ORDER BY created_at DESC").all() : [];
   const cities = new Set(all.map((c) => c.city.trim().toLowerCase())).size;
   const { filters, html: groups } = courseGroups(all, only, false);
-  const today = todayRome();
-  const next = all.filter((c) => dayOf(c) >= today && dayOf(c)).sort((a, b) => dayOf(a).localeCompare(dayOf(b)))[0];
-  return page('Eventi e Corsi Bitcoin', `<header class="hero bento${all.length ? (next ? '' : ' nonext') : ' solo'}"><div class="htitle"><h1>Eventi e Corsi</h1>
+  return page('Eventi e Corsi Bitcoin', `<header class="hero bento${all.length ? ' nonext' : ' solo'}"><div class="htitle"><h1>Eventi e Corsi</h1>
     <p>Eventi e corsi su Bitcoin, in piccoli gruppi, nella tua città. Scegli quello giusto per te.</p></div>
     ${all.length ? `<span class="stat s1">${icon('book')}<span><b>${all.length}</b> in programma</span></span><span class="stat s2">${icon('pin')}<span><b>${cities}</b> città</span></span>` : ''}
-    ${next ? `<a class="next ${levelClass(next)}" href="/c/${next.slug}">${dateLeaf(next)}<span class="nx"><small>Prossimo appuntamento</small><strong>${esc(next.title || kindName(next))}</strong><span>${esc(next.city)}${whenText(next) ? ' · ' + esc(whenText(next)) : ''}</span></span><span class="cgo">Vedi${icon('arrow')}</span></a>` : ''}
     ${filters}</header>
     ${all.length
       ? groups
