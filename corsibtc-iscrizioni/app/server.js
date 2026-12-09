@@ -2472,7 +2472,7 @@ function adminCourse(c, flash = '') {
   </div>`, { admin: true, wide: true });
 }
 
-function settingsPage(flash = '', kind = 'ok') {
+function settingsPage(flash = '', kind = 'ok', newKey = '') {
   const tg = getSetting('tg_token') && getSetting('tg_chat');
   return page('Impostazioni', `<h1>Impostazioni</h1>
     ${flash ? msg(kind, esc(flash)) : ''}
@@ -2487,6 +2487,14 @@ function settingsPage(flash = '', kind = 'ok') {
       <p><button>${icon('check')}Salva</button></p></form>
     <form method="post" action="/impostazioni/test-telegram" class="card"><b>Prova Telegram</b>
       <p class="sub">Invia un messaggio di prova ${tg ? '' : '(prima salva token e chat ID)'}.</p><button class="sec">${icon('send')}Invia messaggio di prova</button></form>
+    <div class="card"><b>${icon('key')} Chiave per gli assistenti IA</b>
+      <p class="sub">Con una chiave un assistente (come Claude in chat) può elencare, creare e modificare corsi a parole: ti chiede i dati che mancano e ti mostra il riassunto prima di salvare. Non può cancellare nulla, non vede gli iscritti e non scrive indirizzi di pagamento. Quello che crea compare subito nel pannello.</p>
+      ${newKey ? `<div class="msg ok">${icon('checkc')}<div><b>Ecco la chiave: copiala adesso, non verrà mostrata di nuovo.</b><br><code style="word-break:break-all;user-select:all">${esc(newKey)}</code></div></div>` : ''}
+      ${getSetting('api_hash') ? `<p>Stato: <b>attiva</b>${getSetting('api_created') ? ' (creata il ' + esc(getSetting('api_created').slice(0, 10).split('-').reverse().join('/')) + ')' : ''}.</p>
+      <form method="post" action="/impostazioni/chiave-ia" style="display:inline"><button class="sec">${icon('key')}Crea una chiave nuova (la vecchia smette di funzionare)</button></form>
+      <form method="post" action="/impostazioni/chiave-ia/revoca" style="display:inline"><button class="sec del">${icon('trash')}Spegni la chiave</button></form>` : `<p>Stato: <b>spenta</b>.</p>
+      <form method="post" action="/impostazioni/chiave-ia"><button class="sec">${icon('key')}Crea la chiave</button></form>`}
+    </div>
     <form method="post" action="/impostazioni/password" class="card"><b>Cambia password</b>
       <label>Nuova password</label><input type="password" name="pw" required><label>Ripeti</label><input type="password" name="pw2" required>
       <p><button class="sec">${icon('key')}Cambia password</button></p></form>`, { admin: true });
@@ -2496,6 +2504,169 @@ async function handleAdmin(req, res) {
   const umbrel = await fromUmbrel(req);
   return adminCtx.run({ umbrel }, () => adminRoutes(req, res, umbrel));
 }
+/* ---------- porta per le IA (/api/v1, solo sul server ADMIN) ----------
+   Serve a un assistente (come Claude in chat) per elencare, creare e modificare corsi a parole.
+   Si entra con una chiave (Authorization: Bearer ...) creata in Impostazioni; nel database resta solo la sua impronta.
+   Non può: cancellare, cambiare lo stato, vedere gli iscritti, scrivere indirizzi di pagamento. */
+const API_FIELDS = [
+  // [nome, campo del modulo, tipo, requisito, spiegazione]
+  ['tipo', 'level', 'scelta', 'sempre', 'base, medio, avanzato oppure evento (una presentazione o una serata)'],
+  ['titolo', 'title', 'testo', 'consigliato', 'es. "Don\'t Trust, Verify" (massimo 80 caratteri)'],
+  ['presentazione', 'description', 'testo', 'consigliato', 'due righe in cima alla pagina che spiegano di cosa si tratta'],
+  ['docenti', 'teachers', 'testo', 'facoltativo', 'chi tiene il corso o l\'evento'],
+  ['citta', 'city', 'testo', 'sempre', 'la città'],
+  ['luogo', 'location', 'testo', 'consigliato', 'indirizzo o nome del posto, anche su più righe'],
+  ['mostra_luogo', 'show_location', 'si/no', 'chiedere se c\'è un luogo', 'se vero, l\'indirizzo si vede sulla pagina pubblica; se falso si vede solo la città. CHIEDERE sempre all\'organizzatore'],
+  ['quando', 'when_mode', 'scelta', 'sempre', 'data = giorno e ora già decisi; fasce = si sceglie con gli iscritti tra più fasce; dopo = si decide più avanti. Se manca si deduce da data o fasce'],
+  ['data', 'ev_date', 'AAAA-MM-GG', 'se quando=data', 'il giorno'],
+  ['ora_inizio', 'ev_start', 'HH:MM', 'se quando=data', 'ora di inizio'],
+  ['ora_fine', 'ev_end', 'HH:MM', 'consigliato', 'ora di fine (se manca il calendario assume 2 ore)'],
+  ['fasce', 'slots', 'elenco', 'se quando=fasce', 'es. ["Sabato mattina", "Domenica"], massimo 12'],
+  ['minimo', 'min_n', 'numero', 'sempre', 'iscritti minimi perché si faccia (per un evento aperto a tutti, 1)'],
+  ['massimo', 'max_n', 'numero', 'sempre', 'posti disponibili, da 1 a 200, non meno del minimo'],
+  ['chiusura_prenotazioni', 'deadline', 'AAAA-MM-GG', 'consigliato', 'ultimo giorno per iscriversi'],
+  ['orari', 'schedule', 'testo', 'facoltativo', 'programma degli orari, una riga per voce'],
+  ['contributo', 'price', 'testo', 'consigliato', 'es. "50 euro oppure 0,0005 BTC"; per un evento gratuito scrivere "Gratuito"'],
+  ['requisiti', 'requirements', 'testo', 'facoltativo', 'cosa portare o sapere, una riga per voce'],
+  ['programma', 'program', 'testo', 'facoltativo', 'argomenti trattati, una riga per voce'],
+  ['domande_frequenti', 'faq', 'elenco', 'facoltativo', 'lista di {"domanda": "...", "risposta": "..."}'],
+  ['email_contatto', 'contact_email', 'email', 'consigliato', 'a chi scrivere per informazioni'],
+  ['telefono_obbligatorio', 'phone_required', 'si/no', 'facoltativo', 'chiedere il telefono nel modulo'],
+  ['chiedi_azienda', 'ask_company', 'si/no', 'facoltativo', 'chiedere azienda o ruolo'],
+  ['chiedi_provenienza', 'ask_source', 'si/no', 'facoltativo', 'chiedere "come hai conosciuto il corso?"'],
+  ['lista_attesa', 'ask_waitlist', 'si/no', 'facoltativo', 'offrire la lista d\'attesa quando i posti finiscono (di solito si)'],
+  ['solo_su_invito', 'invite_only', 'si/no', 'facoltativo', 'non compare nell\'elenco pubblico, lo vede solo chi ha il link'],
+];
+const API_BLOCKED = ['indirizzo_bitcoin', 'lightning', 'testo_pagamento_anticipato', 'copertina', 'locandina', 'stato', 'iscritti', 'elimina'];
+const apiToken = () => 'corsi_' + crypto.randomBytes(24).toString('hex');
+const apiHash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
+const apiJson = (res, status, obj) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...SEC_HEADERS }); res.end(JSON.stringify(obj, null, 2)); };
+const apiBool = (v) => v === true || v === 1 || /^(si|sì|s|true|on|1|yes)$/i.test(String(v ?? '').trim());
+function apiAuthed(req) {
+  const stored = getSetting('api_hash');
+  const m = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization || '');
+  if (!stored || !m) return false;
+  const a = Buffer.from(apiHash(m[1]), 'hex'), b = Buffer.from(stored, 'hex');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+// dai campi del corso salvato a un modulo (per cambiare solo alcuni campi)
+function apiFormFromCourse(c) {
+  const f = new URLSearchParams();
+  for (const [, k] of API_FIELDS) { const v = c[k]; if (v !== undefined && v !== null && v !== '') f.set(k, ['show_location', 'phone_required', 'ask_company', 'ask_source', 'ask_waitlist', 'invite_only'].includes(k) ? (v ? 'on' : '') : String(v)); }
+  for (const k of ['prepay_text', 'btc_address', 'ln_address']) if (c[k]) f.set(k, c[k]);
+  for (const k of ['show_location', 'phone_required', 'ask_company', 'ask_source', 'ask_waitlist', 'invite_only']) if (!c[k]) f.delete(k);
+  return f;
+}
+function apiApply(f, body) {
+  const ignored = [];
+  for (const [k, v] of Object.entries(body)) {
+    if (k === 'prova') continue;
+    const def = API_FIELDS.find((x) => x[0] === k);
+    if (!def) { ignored.push(API_BLOCKED.includes(k) ? k + ' (non si può fare da qui: usa il pannello)' : k + ' (campo sconosciuto)'); continue; }
+    const key = def[1];
+    if (v === null || v === '') { f.delete(key); continue; }
+    if (def[2] === 'si/no') { if (apiBool(v)) f.set(key, 'on'); else f.delete(key); continue; }
+    if (k === 'quando') { f.set(key, { data: 'date', fasce: 'slots', dopo: 'later' }[String(v).toLowerCase()] || String(v)); continue; }
+    if (k === 'fasce') { f.set(key, (Array.isArray(v) ? v : String(v).split('\n')).join('\n')); continue; }
+    if (k === 'domande_frequenti') {
+      f.set(key, Array.isArray(v) ? v.filter((x) => x && x.domanda).map((x) => String(x.domanda).trim() + '\n' + String(x.risposta || '').trim()).join('\n\n') : String(v));
+      continue;
+    }
+    if (k === 'minimo' || k === 'massimo') { f.set(key, String(parseInt(v, 10))); continue; }
+    f.set(key, String(v));
+  }
+  if (!f.get('when_mode')) f.set('when_mode', f.get('ev_date') ? 'date' : f.get('slots') ? 'slots' : 'later');
+  return ignored;
+}
+function apiMissing(f) {
+  const m = [];
+  if (!LEVELS[f.get('level')]) m.push('tipo (base, medio, avanzato o evento)');
+  if (!(f.get('city') || '').trim()) m.push('citta');
+  if (!(parseInt(f.get('min_n'), 10) >= 1)) m.push('minimo (iscritti minimi)');
+  if (!(parseInt(f.get('max_n'), 10) >= 1)) m.push('massimo (posti disponibili)');
+  if (f.get('when_mode') === 'date') { if (!f.get('ev_date')) m.push('data (AAAA-MM-GG)'); if (!f.get('ev_start')) m.push('ora_inizio (HH:MM)'); }
+  if (f.get('when_mode') === 'slots' && !(f.get('slots') || '').trim()) m.push('fasce (le possibili fasce)');
+  return m;
+}
+function apiAsk(f) {
+  const a = [];
+  if (!f.get('title')) a.push('titolo');
+  if (!f.get('description')) a.push('presentazione (due righe che spiegano di cosa si tratta)');
+  if (!f.get('location')) a.push('luogo (indirizzo)'); else a.push('mostra_luogo: l\'indirizzo si vede sulla pagina pubblica? ' + (f.get('show_location') === 'on' ? '(ora: si)' : '(ora: no, si vede solo la città)'));
+  if (f.get('when_mode') === 'date' && !f.get('ev_end')) a.push('ora_fine');
+  if (!f.get('price')) a.push('contributo (o "Gratuito")');
+  if (!f.get('deadline')) a.push('chiusura_prenotazioni');
+  if (!f.get('contact_email')) a.push('email_contatto');
+  return a;
+}
+const apiSummary = (c) => ({
+  slug: c.slug, tipo: c.level, titolo: c.title || kindName(c), citta: c.city, luogo: c.location || '', mostra_luogo: !!c.show_location,
+  quando: { date: 'data', slots: 'fasce', later: 'dopo' }[c.when_mode] || c.when_mode, data: c.ev_date || '', ora_inizio: c.ev_start || '', ora_fine: c.ev_end || '',
+  minimo: c.min_n, massimo: c.max_n, contributo: c.price || '', chiusura_prenotazioni: c.deadline || '', email_contatto: c.contact_email || '', solo_su_invito: !!c.invite_only,
+});
+async function apiRoutes(req, res, url) {
+  const ip = req.socket.remoteAddress || 'unknown';
+  if (!rateLimit('api:' + ip, 120, 600000)) return apiJson(res, 429, { ok: false, errore: 'Troppe richieste, riprova tra qualche minuto.' });
+  if (!getSetting('api_hash')) return apiJson(res, 403, { ok: false, errore: 'La chiave per le IA non è attiva: creala in Impostazioni.' });
+  if (!apiAuthed(req)) {
+    if (!rateLimit('apifail:' + ip, 10, 600000)) return apiJson(res, 429, { ok: false, errore: 'Troppi tentativi con una chiave sbagliata.' });
+    return apiJson(res, 401, { ok: false, errore: 'Chiave mancante o sbagliata (intestazione Authorization: Bearer ...).' });
+  }
+  const p = url.pathname.replace(/\/+$/, '');
+  const base = publicBase();
+  if (p === '/api/v1' && req.method === 'GET') return apiJson(res, 200, { ok: true, versione: 1, cosa_puoi_fare: ['GET /api/v1/campi', 'GET /api/v1/corsi', 'GET /api/v1/corsi/<slug>', 'POST /api/v1/corsi', 'PATCH /api/v1/corsi/<slug>'], nota: 'Aggiungi ?prova=1 a POST e PATCH per controllare senza salvare. Non si può cancellare nulla.' });
+  if (p === '/api/v1/campi' && req.method === 'GET') {
+    return apiJson(res, 200, {
+      ok: true,
+      come_si_usa: [
+        'Raccogli i dati a parole dall\'organizzatore, poi manda un POST /api/v1/corsi?prova=1 con i campi in JSON.',
+        'La risposta dice cosa manca ("mancano") e cosa conviene chiedere ("da_chiedere"): chiedi all\'organizzatore, non inventare.',
+        'Mostra all\'organizzatore il riassunto e aspetta il suo OK prima di rimandare la stessa richiesta senza ?prova=1: solo allora il corso viene salvato.',
+        'I dati degli iscritti, gli indirizzi di pagamento, le immagini e lo stato (chiudi, concludi, elimina) si gestiscono solo dal pannello.',
+      ],
+      campi: API_FIELDS.map(([nome, , tipo, richiesto, cosa]) => ({ nome, tipo, richiesto, cosa })),
+    });
+  }
+  if (p === '/api/v1/corsi' && req.method === 'GET') {
+    const rows = db.prepare('SELECT * FROM courses ORDER BY created_at DESC').all();
+    return apiJson(res, 200, { ok: true, corsi: rows.map((c) => ({ ...apiSummary(c), stato: c.status, iscritti: countRegs(c.id), pagina: (base || '') + '/c/' + c.slug })) });
+  }
+  const one = p.match(/^\/api\/v1\/corsi\/([0-9a-f]{10})$/);
+  if (one && req.method === 'GET') {
+    const c = db.prepare('SELECT * FROM courses WHERE slug = ?').get(one[1]);
+    if (!c) return apiJson(res, 404, { ok: false, errore: 'Corso non trovato.' });
+    return apiJson(res, 200, { ok: true, corso: { ...apiSummary(c), stato: c.status, iscritti: countRegs(c.id), presentazione: c.description, docenti: c.teachers, orari: c.schedule, requisiti: c.requirements, programma: c.program, domande_frequenti: c.faq, pagina: (base || '') + '/c/' + c.slug } });
+  }
+  const isCreate = p === '/api/v1/corsi' && req.method === 'POST';
+  if (isCreate || (one && req.method === 'PATCH')) {
+    let body;
+    try { body = JSON.parse((await readBody(req, 65536)) || '{}'); } catch { return apiJson(res, 400, { ok: false, errore: 'Il testo inviato non è un JSON valido.' }); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return apiJson(res, 400, { ok: false, errore: 'Serve un oggetto JSON con i campi del corso.' });
+    const dry = url.searchParams.get('prova') === '1' || body.prova === true;
+    const c = isCreate ? null : db.prepare('SELECT * FROM courses WHERE slug = ?').get(one[1]);
+    if (!isCreate && !c) return apiJson(res, 404, { ok: false, errore: 'Corso non trovato.' });
+    const f = c ? apiFormFromCourse(c) : new URLSearchParams({ ask_waitlist: 'on' });
+    const ignorati = apiApply(f, body);
+    const mancano = apiMissing(f);
+    if (mancano.length) return apiJson(res, 422, { ok: false, salvato: false, errore: 'Mancano dei dati.', mancano, da_chiedere: apiAsk(f), ignorati });
+    const { out, err } = parseCourseForm(f);
+    if (err) return apiJson(res, 422, { ok: false, salvato: false, errore: err, mancano: [], ignorati });
+    if (c) { out.cover = c.cover; out.poster = c.poster; }
+    const view = { ...out, slug: c ? c.slug : '(sarà assegnato al salvataggio)' };
+    if (dry) return apiJson(res, 200, { ok: true, salvato: false, riassunto: apiSummary(view), da_chiedere: apiAsk(f), ignorati, passo_dopo: 'Mostra il riassunto all\'organizzatore; se è d\'accordo, rimanda la stessa richiesta senza ?prova=1.' });
+    let slug;
+    if (c) {
+      for (const k of COURSE_FIELDS) if (out[k] === undefined) out[k] = c[k] ?? '';
+      db.prepare('UPDATE courses SET ' + COURSE_FIELDS.map((k) => k + ' = ?').join(', ') + ' WHERE id = ?').run(...COURSE_FIELDS.map((k) => out[k]), c.id);
+      resetNotified(c.id);
+      slug = c.slug;
+    } else { slug = newSlug(); insertCourse(slug, out); }
+    telegram('🤖 ' + (c ? 'Corso modificato' : 'Corso creato') + ' da un assistente IA: ' + (out.title || kindName(out)) + ' (' + out.city + ')').catch(() => {});
+    return apiJson(res, c ? 200 : 201, { ok: true, salvato: true, slug, riassunto: apiSummary({ ...out, slug }), pagina: base ? base + '/c/' + slug : '/c/' + slug, pannello: '/corso/' + slug, da_chiedere: apiAsk(f), ignorati });
+  }
+  return apiJson(res, 404, { ok: false, errore: 'Indirizzo non trovato. GET /api/v1 elenca cosa si può fare.' });
+}
+
 async function adminRoutes(req, res, umbrel) {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
@@ -2516,6 +2687,7 @@ async function adminRoutes(req, res, umbrel) {
   }
 
   if (p === '/health') return send(res, 200, 'ok', { 'Content-Type': 'text/plain' });
+  if (p === '/api/v1' || p.startsWith('/api/v1/')) return apiRoutes(req, res, url);
   if (req.method === 'GET' && (serveFont(res, p) || serveImage(res, p) || serveIcon(res, p))) return; // le copertine sono comunque pubbliche
   if (serveTheme(req, res, url)) return; // solo l'aspetto: non serve essere entrati
 
@@ -2565,6 +2737,17 @@ async function adminRoutes(req, res, umbrel) {
   if (p === '/impostazioni/test-telegram' && req.method === 'POST') {
     const r = await telegram('✅ Prova: il collegamento con Telegram funziona.');
     return send(res, 200, settingsPage(r.ok ? 'Messaggio di prova inviato.' : `Invio non riuscito: ${r.error}`, r.ok ? 'ok' : 'err'));
+  }
+  if (p === '/impostazioni/chiave-ia' && req.method === 'POST') {
+    const t = apiToken();
+    setSetting('api_hash', apiHash(t));
+    setSetting('api_created', nowIso());
+    return send(res, 200, settingsPage('Chiave creata.', 'ok', t));
+  }
+  if (p === '/impostazioni/chiave-ia/revoca' && req.method === 'POST') {
+    setSetting('api_hash', '');
+    setSetting('api_created', '');
+    return back('/impostazioni', 'Chiave spenta: nessun assistente può più entrare.');
   }
   if (p === '/impostazioni/password' && req.method === 'POST') {
     const f = await readForm(req);

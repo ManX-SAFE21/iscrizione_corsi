@@ -3,7 +3,7 @@ id: corsibtc-iscrizioni
 category: automation
 name: Eventi e Corsi
 icon: https://raw.githubusercontent.com/ManX-SAFE21/iscrizione_corsi/main/corsibtc-iscrizioni/icon.svg
-version: "1.25.0"
+version: "1.26.0"
 tagline: Iscrizioni a eventi e corsi Bitcoin, con soglia minima
 description: >-
   Gestisci le iscrizioni ai tuoi eventi e corsi Bitcoin (corsi base, medio,
@@ -24,6 +24,6 @@ gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: "Il link personale di chi si iscrive ora finisce anche nel calendario (file .ics, Google Calendar, Outlook e Office 365), con la spiegazione di cosa serve: controllare l'iscrizione, rivedere data e luogo o annullarla. Chi ha già salvato l'evento lo aggiunge di nuovo dalla sua pagina personale. Con questa versione arriva anche la lista dei corsi più pulita della 1.24.1. Per passare a una nuova versione usa sempre Aggiorna: disinstallare l'app cancella corsi e iscritti. La pagina pubblica resta raggiungibile solo dal tunnel Cloudflare (servizio http://corsibtc-iscrizioni_web_1:3000)."
+releaseNotes: "Porta per gli assistenti IA: in Impostazioni si crea una chiave con cui un assistente (come Claude in chat) può elencare, creare e modificare corsi a parole. Chiede i dati che mancano e mostra il riassunto prima di salvare. Non può cancellare, cambiare lo stato, vedere gli iscritti né scrivere indirizzi di pagamento. La porta esiste solo nel pannello di gestione, non sul sito pubblico, e resta spenta finché non crei la chiave. Per passare a una nuova versione usa sempre Aggiorna: disinstallare l'app cancella corsi e iscritti. La pagina pubblica resta raggiungibile solo dal tunnel Cloudflare (servizio http://corsibtc-iscrizioni_web_1:3000)."
 submitter: Manuxxx
 submission: ""
